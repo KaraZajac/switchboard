@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.switchboard.android.irc.JoinReason
 import org.switchboard.android.irc.Commands
 import org.switchboard.android.irc.ConnectionState
 import org.switchboard.android.irc.Irc
@@ -38,7 +39,7 @@ class CommandsTest {
         override fun say(target: String, text: String) { calls.add("say $target :$text") }
         override fun action(target: String, text: String) { calls.add("action $target :$text") }
         override fun notice(target: String, text: String) { calls.add("notice $target :$text") }
-        override fun join(channel: String, key: String?) {
+        override fun join(channel: String, key: String?, why: JoinReason) {
             calls.add("join $channel${key?.let { " $it" } ?: ""}")
         }
         override fun part(channel: String, reason: String?) {
@@ -316,7 +317,7 @@ class CommandsTest {
         override fun action(target: String, text: String) =
             line("PRIVMSG", target, "\u0001ACTION $text\u0001")
         override fun notice(target: String, text: String) = line("NOTICE", target, text)
-        override fun join(channel: String, key: String?) =
+        override fun join(channel: String, key: String?, why: JoinReason) =
             if (key == null) line("JOIN", channel) else line("JOIN", channel, key)
         override fun part(channel: String, reason: String?) =
             if (reason == null) line("PART", channel) else line("PART", channel, reason)

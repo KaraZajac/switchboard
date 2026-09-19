@@ -6,6 +6,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import org.switchboard.android.irc.ServerConfig
 import org.switchboard.android.irc.IrcUrl
+import org.switchboard.android.irc.JoinReason
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -348,7 +349,11 @@ fun App(
                 withTimeoutOrNull(20_000) {
                     while (store.servers[known.id]?.connected != true) delay(250)
                 }
-                engine.join(known.id, link.channel)
+                // DIAL, not USER: anything can put an `irc://` link in front
+                // of somebody, and a USER join is written into the shared
+                // config and reaches every paired device. This takes you
+                // there without deciding for you — see [Commands.join].
+                engine.join(known.id, link.channel, JoinReason.DIAL)
             }
             if (target != null) {
                 store.dmMode = !isChannel(target)

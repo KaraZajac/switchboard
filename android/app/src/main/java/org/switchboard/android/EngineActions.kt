@@ -161,8 +161,11 @@ fun SwitchboardEngine.setTyping(serverId: String, target: String, typing: Boolea
 
 // ── channels ─────────────────────────────────────────────────────────
 
-fun SwitchboardEngine.join(serverId: String, channel: String) =
-    act(serverId, "channel:join", JsonPrimitive(channel)) { it.join(channel) }
+fun SwitchboardEngine.join(
+    serverId: String,
+    channel: String,
+    why: JoinReason = JoinReason.USER
+) = act(serverId, "channel:join", JsonPrimitive(channel)) { it.join(channel, null, why) }
 
 /**
  * Leave a channel, and mean it.

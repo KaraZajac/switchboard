@@ -104,7 +104,11 @@ object Dcc {
         val base = offered.split('/', '\\').last()
 
         val cleaned = base
-            .replace(Regex("[\\u0000-\\u001f<>:\"|?*]"), "")
+            .replace(Regex("[\\u0000-\\u001f\\u007f<>:\"|?*]"), "")
+            // The characters that reorder what is drawn without changing what
+            // is read. `evil\u202Egnp.exe` is shown as `evilexe.png` and the
+            // thing that opens is still an executable.
+            .replace(Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]"), "")
             .replace(Regex("\\.{2,}"), ".")
             .replace(Regex("^[.\\s]+"), "")
             .trim()

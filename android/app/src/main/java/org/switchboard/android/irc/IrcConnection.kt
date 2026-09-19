@@ -745,10 +745,18 @@ class IrcConnection(
      * Join a channel.
      *
      * The public one, which is to say the one every deliberate join goes
-     * through: the composer's `/join`, the channel list, an `irc://` link.
+     * through: the composer's `/join` and the channel list.
+     *
+     * `why` is USER because that is what those two are, and a USER join is
+     * written into the shared config and sealed into the vault — it reaches
+     * every paired device and outlives the session. An `irc://` link passes
+     * DIAL instead: anything can put one in front of somebody (a web page, a
+     * message, a document), and a link that is one tap from rewriting the
+     * channel list on all of your devices is too much for a link to be worth.
+     * It still takes you there; it just does not decide for you.
      */
-    override fun join(channel: String, key: String?) {
-        noteJoinRequest(channel, JoinReason.USER)
+    override fun join(channel: String, key: String?, why: JoinReason) {
+        noteJoinRequest(channel, why)
         if (key.isNullOrBlank()) send("JOIN", channel) else send("JOIN", channel, key)
     }
 

@@ -301,6 +301,26 @@
       "name": "spaces inside are kept",
       "offered": "my notes.txt",
       "safe": "my notes.txt"
+    },
+    {
+      "name": "a right-to-left override is not a name",
+      "offered": "evil‮gnp.exe",
+      "safe": "evilgnp.exe"
+    },
+    {
+      "name": "an isolate hiding the extension",
+      "offered": "holiday⁧fdp.exe⁩.jpg",
+      "safe": "holidayfdp.exe.jpg"
+    },
+    {
+      "name": "a left-to-right mark",
+      "offered": "re‎port.pdf",
+      "safe": "report.pdf"
+    },
+    {
+      "name": "DEL is a control character too",
+      "offered": "notes.txt",
+      "safe": "notes.txt"
     }
   ]
 }

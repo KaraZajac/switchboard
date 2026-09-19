@@ -29,7 +29,7 @@ interface IrcCommandTarget {
     fun say(target: String, text: String)
     fun action(target: String, text: String)
     fun notice(target: String, text: String)
-    fun join(channel: String, key: String? = null)
+    fun join(channel: String, key: String? = null, why: JoinReason = JoinReason.USER)
     fun part(channel: String, reason: String? = null)
     fun setTopic(channel: String, topic: String)
     fun setNick(nick: String)

@@ -126,7 +126,14 @@ export function safeFilename(offered: string): string {
     // Control characters, and the punctuation Windows refuses. Built rather
     // than written as a literal: a control character sitting in a regular
     // expression is usually a mistake, and a linter is right to say so.
-    .replace(new RegExp(`[${'\\u0000-\\u001f'}<>:"|?*]`, 'g'), '')
+    .replace(new RegExp(`[${'\\u0000-\\u001f\\u007f'}<>:"|?*]`, 'g'), '')
+    // The characters that reorder what is drawn without changing what is
+    // read. `evil\u202Egnp.exe` is shown by every file manager and by this
+    // app's own transfer list as `evilexe.png`, and the thing that opens is
+    // still an executable. Nothing legitimate puts a bidi override in a
+    // filename, so the whole set goes: the marks, the embeddings, the
+    // overrides and the isolates.
+    .replace(new RegExp(`[${'\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069'}]`, 'g'), '')
     .replace(/\.{2,}/g, '.')
     .replace(/^[.\s]+/, '')
     .trim()

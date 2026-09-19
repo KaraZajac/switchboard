@@ -480,7 +480,11 @@ function openIrcLink(raw: string): void {
   const target = link.channel ?? link.nick
   const client = ircManager.getClient(known.id)
   if (client && client.state.registrationState === 'connected') {
-    if (link.channel) client.join(link.channel)
+    // `dial`, not `user`. The other branch already behaves this way — it
+    // joins for this connection and writes nothing — and the same link
+    // landing in the shared config or not, depending on whether you happened
+    // to be connected, is not a difference anybody would predict.
+    if (link.channel) client.join(link.channel, undefined, 'dial')
   } else {
     // Joined on arrival, along with whatever the network always joins
     const autoJoin =
