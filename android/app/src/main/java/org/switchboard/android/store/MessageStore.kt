@@ -35,10 +35,16 @@ class MessageStore(context: Context) {
 
     private val helper = object : SQLiteOpenHelper(context, NAME, null, VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
+            createMessages(db)
+            createReadMarkers(db)
+        }
+
+        /** The messages table and its indexes — used by a fresh install and by [keyPerServer] */
+        private fun createMessages(db: SQLiteDatabase) {
             db.execSQL(
                 """
                 CREATE TABLE messages (
-                    id TEXT PRIMARY KEY,
+                    id TEXT NOT NULL,
                     server_id TEXT NOT NULL,
                     conversation TEXT NOT NULL,
                     display_name TEXT NOT NULL,
@@ -51,7 +57,14 @@ class MessageStore(context: Context) {
                     relayed_by TEXT,
                     edited_at TEXT,
                     redacted_by TEXT,
-                    needs_handover INTEGER NOT NULL DEFAULT 0
+                    needs_handover INTEGER NOT NULL DEFAULT 0,
+                    -- A message id belongs to the network that issued it.
+                    -- IRCv3 asks for it to be unique within a network and says
+                    -- nothing about any other, so `id` alone dropped the second
+                    -- arrival of any id already stored — which is every message
+                    -- of a network added twice, where both connections see the
+                    -- same ids by design.
+                    PRIMARY KEY (server_id, id)
                 )
                 """.trimIndent()
             )
@@ -59,12 +72,40 @@ class MessageStore(context: Context) {
             // hand-over is always "what has not gone yet"
             db.execSQL("CREATE INDEX messages_conversation ON messages (server_id, conversation, timestamp)")
             db.execSQL("CREATE INDEX messages_pending ON messages (needs_handover)")
-            createReadMarkers(db)
         }
 
         override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
             // Migrate, never drop: this is somebody's history.
             if (from < 2) createReadMarkers(db)
+            if (from < 3) keyPerServer(db)
+        }
+
+        /**
+         * Rebuild `messages` with the network in its key.
+         *
+         * SQLite cannot alter a primary key, so the table is copied. Nothing
+         * can collide on the way: the old key was unique across every network,
+         * so it is unique within each of them too. The desktop does the same
+         * thing in migration 019 — see `src/main/storage/database.ts`.
+         */
+        private fun keyPerServer(db: SQLiteDatabase) {
+            db.execSQL("ALTER TABLE messages RENAME TO messages_old")
+            db.execSQL("DROP INDEX IF EXISTS messages_conversation")
+            db.execSQL("DROP INDEX IF EXISTS messages_pending")
+            createMessages(db)
+            db.execSQL(
+                """
+                INSERT INTO messages
+                    (id, server_id, conversation, display_name, nick, content, type,
+                     timestamp, reply_to, oper, relayed_by, edited_at, redacted_by,
+                     needs_handover)
+                SELECT id, server_id, conversation, display_name, nick, content, type,
+                       timestamp, reply_to, oper, relayed_by, edited_at, redacted_by,
+                       needs_handover
+                FROM messages_old
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE messages_old")
         }
 
         /** Where each conversation was read up to — see [readMarker] */
@@ -122,21 +163,34 @@ class MessageStore(context: Context) {
     }
 
     /** A correction, kept as one */
-    fun edit(id: String, content: String, editedAt: String) {
+    /**
+     * Change what a message says, on the network that said it.
+     *
+     * `serverId` is not decoration. A message id is unique within the network
+     * that issued it and means nothing on any other, so without it an edit
+     * from one server rewrote a message belonging to another — and message ids
+     * are not secret, since everyone in the channel is sent them.
+     */
+    fun edit(serverId: String, id: String, content: String, editedAt: String) {
         db.update(
             "messages",
             ContentValues().apply {
                 put("content", content)
                 put("edited_at", editedAt)
             },
-            "id = ?",
-            arrayOf(id)
+            "server_id = ? AND id = ?",
+            arrayOf(serverId, id)
         )
     }
 
     /** A tombstone, because a message that silently vanishes reads as a bug */
-    fun redact(id: String, by: String) {
-        db.update("messages", ContentValues().apply { put("redacted_by", by) }, "id = ?", arrayOf(id))
+    fun redact(serverId: String, id: String, by: String) {
+        db.update(
+            "messages",
+            ContentValues().apply { put("redacted_by", by) },
+            "server_id = ? AND id = ?",
+            arrayOf(serverId, id)
+        )
     }
 
     /** The newest of one conversation, oldest first — the order they are read in */
@@ -438,7 +492,7 @@ class MessageStore(context: Context) {
 
     companion object {
         private const val NAME = "switchboard-messages.db"
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         /**
          * The recent end of a conversation, not the whole of it.

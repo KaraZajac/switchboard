@@ -1023,19 +1023,25 @@ class SwitchboardEngine(
             // A correction and a retraction are part of what was said, and a
             // phone that kept only the first wording would hand the desktop
             // something nobody wrote
+            // Both carry the network they happened on, and both need it: a
+            // message id means something only on the network that issued it,
+            // so an edit or a retraction applied without one can land on a
+            // different network's message. See [MessageStore.edit].
             "irc:edit" -> {
                 val payload = data as? JsonObject ?: return
+                val server = (payload["serverId"] as? JsonPrimitive)?.contentOrNull() ?: return
                 val id = (payload["originalId"] as? JsonPrimitive)?.contentOrNull() ?: return
                 val content = (payload["newContent"] as? JsonPrimitive)?.contentOrNull() ?: return
                 val at = (payload["editedAt"] as? JsonPrimitive)?.contentOrNull().orEmpty()
-                runCatching { history.edit(id, content, at) }
+                runCatching { history.edit(server, id, content, at) }
             }
 
             "irc:redact" -> {
                 val payload = data as? JsonObject ?: return
+                val server = (payload["serverId"] as? JsonPrimitive)?.contentOrNull() ?: return
                 val id = (payload["msgid"] as? JsonPrimitive)?.contentOrNull() ?: return
                 val by = (payload["by"] as? JsonPrimitive)?.contentOrNull() ?: "someone"
-                runCatching { history.redact(id, by) }
+                runCatching { history.redact(server, id, by) }
             }
 
             // Somebody read this conversation — on the desktop, or on this

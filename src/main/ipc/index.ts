@@ -643,7 +643,7 @@ export function registerIPCHandlers(): void {
       if (!client) throw new Error('Not connected')
 
       // Delete from local database
-      deleteMessage(msgid)
+      deleteMessage(serverId, msgid)
 
       // Send REDACT to the server
       if (reason) {

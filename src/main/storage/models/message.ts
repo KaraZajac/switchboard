@@ -331,18 +331,38 @@ export function mentionsOn(
     .slice(0, limit)
 }
 
-export function editStoredMessage(msgid: string, content: string, editedAt: string): boolean {
+/**
+ * Change what a message says, on the network that said it.
+ *
+ * `server_id` is not decoration. A `msgid` is unique within the network that
+ * issued it and means nothing on any other, so without it a `draft/edit` from
+ * one server rewrote a message belonging to another — and every server you
+ * are connected to could do it, for any message id it had seen. Message ids
+ * are not secret: everyone in the channel receives them.
+ */
+export function editStoredMessage(
+  serverId: string,
+  msgid: string,
+  content: string,
+  editedAt: string
+): boolean {
   const db = getDb()
-  db.run('UPDATE messages SET content = ?, edited_at = ? WHERE id = ?', [content, editedAt, msgid])
+  db.run('UPDATE messages SET content = ?, edited_at = ? WHERE server_id = ? AND id = ?', [
+    content,
+    editedAt,
+    serverId,
+    msgid
+  ])
   const changed = db.getRowsModified() > 0
   return changed
 }
 
-export function deleteMessage(msgid: string): void {
+/** Remove a message, on the network it belongs to — see [editStoredMessage] */
+export function deleteMessage(serverId: string, msgid: string): void {
   const db = getDb()
-  db.run('DELETE FROM messages WHERE id = ?', [msgid])
+  db.run('DELETE FROM messages WHERE server_id = ? AND id = ?', [serverId, msgid])
   // Its reactions go with it; nothing else will ever look them up
-  clearReactions(msgid)
+  clearReactions(serverId, msgid)
 }
 
 function rowToMessage(row: unknown[]): ChatMessage {

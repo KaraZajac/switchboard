@@ -407,6 +407,143 @@ function runMigrations(): void {
     db.run('ALTER TABLE servers ADD COLUMN bouncer_netid TEXT DEFAULT NULL')
     db.run("INSERT INTO migrations (name) VALUES ('018_bouncer_netid')")
   }
+
+  /*
+   * Migration 019: a message id belongs to the network that issued it.
+   *
+   * `id` was the primary key on its own, which says a message id is unique
+   * everywhere. IRCv3 says it is unique *within a network* and says nothing
+   * about any other, because no server can know what another is handing out.
+   *
+   * What that cost: `INSERT OR IGNORE` silently dropped the second arrival of
+   * any id already stored. Two servers that number from one collide on the
+   * first message; so, more plainly, does the same network added twice — a
+   * bouncer alongside a direct connection, or a second account — where both
+   * connections see the *same* ids by design and the second entry therefore
+   * showed nothing at all.
+   *
+   * SQLite cannot alter a primary key, so the table is rebuilt. `rowid` is
+   * carried across deliberately: the FTS index is external-content and keyed
+   * on it, so preserving it keeps every stored search result pointing at the
+   * row it was built from. The triggers go first — they are attached to the
+   * table being dropped, and would otherwise fire once per copied row.
+   */
+  if (!applied.has('019_message_id_per_server')) {
+    // All three of them. Dropping the table drops every trigger attached to
+    // it, so every one has to come back — `messages_au` is added by migration
+    // 012, above this, and leaving it off meant an edited message went on
+    // being found by its old text and shown with its new.
+    const fts = hasFts()
+    if (fts) {
+      db.run('DROP TRIGGER IF EXISTS messages_ai')
+      db.run('DROP TRIGGER IF EXISTS messages_au')
+      db.run('DROP TRIGGER IF EXISTS messages_ad')
+    }
+
+    db.run(`
+      CREATE TABLE messages_per_server (
+        id            TEXT NOT NULL,
+        server_id     TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+        channel       TEXT NOT NULL,
+        nick          TEXT NOT NULL,
+        user_host     TEXT,
+        content       TEXT NOT NULL,
+        type          TEXT NOT NULL DEFAULT 'privmsg',
+        tags          TEXT DEFAULT '{}',
+        reply_to      TEXT,
+        timestamp     TEXT NOT NULL,
+        created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+        edited_at     TEXT DEFAULT NULL,
+        PRIMARY KEY (server_id, id)
+      )
+    `)
+
+    /*
+     * Copied column by column, because the table being read is not always
+     * the one above.
+     *
+     * A database carried over from the sql.js days has a `messages` with no
+     * `created_at` and no `edited_at` — those arrived later, and a migration
+     * that named them outright failed on exactly the oldest databases this
+     * has to work for. So each column is taken if it is there and defaulted
+     * if it is not.
+     *
+     * `server_id` was nullable back then and is part of the key now. A row
+     * without one was already unreachable — every query filters on it — so it
+     * is kept under an empty network rather than dropped, because a migration
+     * that deletes messages is not one to write in a hurry.
+     */
+    const present = new Set(
+      ((db.exec('PRAGMA table_info(messages)')[0]?.values ?? []) as unknown[][]).map((row) =>
+        String(row[1])
+      )
+    )
+    const carried: [string, string][] = [
+      ['id', "''"],
+      ['server_id', "''"],
+      ['channel', "''"],
+      ['nick', "''"],
+      ['user_host', 'NULL'],
+      ['content', "''"],
+      ['type', "'privmsg'"],
+      ['tags', "'{}'"],
+      ['reply_to', 'NULL'],
+      ['timestamp', "''"],
+      ['created_at', "datetime('now')"],
+      ['edited_at', 'NULL']
+    ]
+    const names = carried.map(([name]) => name)
+    const sources = carried.map(([name, fallback]) => {
+      if (!present.has(name)) return `${fallback} AS ${name}`
+      return name === 'server_id' ? "COALESCE(server_id, '') AS server_id" : name
+    })
+
+    // Nothing can collide on the way in: the old key was unique across every
+    // network, so it is unique within each of them too.
+    db.run(`
+      INSERT INTO messages_per_server (rowid, ${names.join(', ')})
+      SELECT rowid, ${sources.join(', ')} FROM messages
+    `)
+
+    db.run('DROP TABLE messages')
+    db.run('ALTER TABLE messages_per_server RENAME TO messages')
+
+    db.run('CREATE INDEX idx_messages_channel ON messages(server_id, channel, timestamp)')
+    db.run('CREATE INDEX idx_messages_reply ON messages(reply_to)')
+
+    if (fts) {
+      db.run(`
+        CREATE TRIGGER messages_ai AFTER INSERT ON messages BEGIN
+          INSERT INTO messages_fts(rowid, id, server_id, channel, nick, content, timestamp)
+          VALUES (new.rowid, new.id, new.server_id, new.channel, new.nick, new.content, new.timestamp);
+        END
+      `)
+      db.run(`
+        CREATE TRIGGER messages_ad AFTER DELETE ON messages BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, id, server_id, channel, nick, content, timestamp)
+          VALUES ('delete', old.rowid, old.id, old.server_id, old.channel, old.nick, old.content, old.timestamp);
+        END
+      `)
+
+      db.run(`
+        CREATE TRIGGER messages_au AFTER UPDATE OF content ON messages BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, id, server_id, channel, nick, content, timestamp)
+          VALUES ('delete', old.rowid, old.id, old.server_id, old.channel, old.nick, old.content, old.timestamp);
+          INSERT INTO messages_fts(rowid, id, server_id, channel, nick, content, timestamp)
+          VALUES (new.rowid, new.id, new.server_id, new.channel, new.nick, new.content, new.timestamp);
+        END
+      `)
+
+      // Rebuilt rather than trusted. The rowids were carried across, so in
+      // principle the index still points at the right rows — but "in
+      // principle" is doing a lot of work for the thing that answers every
+      // search, and rebuilding it costs one pass over a table we have just
+      // finished copying anyway.
+      db.run("INSERT INTO messages_fts(messages_fts) VALUES('rebuild')")
+    }
+
+    db.run("INSERT INTO migrations (name) VALUES ('019_message_id_per_server')")
+  }
 }
 
 /** Whether the search index exists — it does not on a build without FTS5 */

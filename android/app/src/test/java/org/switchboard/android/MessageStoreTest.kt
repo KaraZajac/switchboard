@@ -192,7 +192,7 @@ class MessageStoreTest {
     @Test
     fun `a correction is kept as one`() {
         store.remember("srv", "#lobby", message("m1", "teh"), false)
-        store.edit("m1", "the", "2026-09-14T01:00:05.000Z")
+        store.edit("srv", "m1", "the", "2026-09-14T01:00:05.000Z")
 
         val kept = store.recent("srv", "#lobby").first()
         assertEquals("the", kept.content)
@@ -202,9 +202,49 @@ class MessageStoreTest {
     @Test
     fun `a retraction leaves a tombstone rather than a hole`() {
         store.remember("srv", "#lobby", message("m1"), false)
-        store.redact("m1", "robin")
+        store.redact("srv", "m1", "robin")
 
         assertEquals("robin", store.recent("srv", "#lobby").first().redactedBy)
+    }
+
+
+    // ── a message id belongs to the network that issued it ──────────
+
+    /**
+     * IRCv3 asks for `msgid` to be unique within a network and says nothing
+     * about any other, because no server can know what another is handing
+     * out. The plainest way to meet two of the same is to add one network
+     * twice — a bouncer alongside a direct connection, or a second account —
+     * where both connections are sent the *same* ids by design.
+     */
+    @Test
+    fun `the same id on two networks is two messages`() {
+        store.remember("one", "#chat", message("shared", "said on one"), false)
+        store.remember("two", "#chat", message("shared", "said on two"), false)
+
+        assertEquals(listOf("said on one"), store.recent("one", "#chat").map { it.content })
+        assertEquals(listOf("said on two"), store.recent("two", "#chat").map { it.content })
+    }
+
+    /**
+     * And a message id is not a secret — everyone in the channel is sent it —
+     * so a correction or a retraction that did not name the network could be
+     * pointed at a message belonging to a different one.
+     */
+    @Test
+    fun `a correction on one network leaves the other alone`() {
+        store.remember("one", "#chat", message("shared", "what I actually said"), false)
+        store.remember("two", "#chat", message("shared", "theirs"), false)
+
+        store.edit("two", "shared", "rewritten by a stranger", "2026-09-14T02:00:00.000Z")
+        assertEquals(
+            listOf("what I actually said"),
+            store.recent("one", "#chat").map { it.content }
+        )
+
+        store.redact("two", "shared", "someone")
+        assertNull(store.recent("one", "#chat").first().redactedBy)
+        assertEquals("someone", store.recent("two", "#chat").first().redactedBy)
     }
 
     // ── read markers ────────────────────────────────────────────────

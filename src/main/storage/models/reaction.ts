@@ -65,7 +65,14 @@ export function reactionsFor(
 }
 
 /** Forget a message's reactions, when the message itself is taken back */
-export function clearReactions(msgid: string): void {
+/**
+ * Scoped to the network, like everything else keyed on a message id.
+ *
+ * A `msgid` is unique on the network that issued it and says nothing about
+ * any other, so this table has carried `server_id` from the start — and this
+ * was the one query that did not use it.
+ */
+export function clearReactions(serverId: string, msgid: string): void {
   const db = getDb()
-  db.run('DELETE FROM reactions WHERE msgid = ?', [msgid])
+  db.run('DELETE FROM reactions WHERE server_id = ? AND msgid = ?', [serverId, msgid])
 }

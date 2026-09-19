@@ -78,7 +78,7 @@ describe('storing the database', () => {
 
   it('writes the file encrypted, with no readable text in it', async () => {
     const module = await freshDatabase()
-    module.getDb().run("CREATE TABLE t (v TEXT)")
+    module.getDb().run('CREATE TABLE t (v TEXT)')
     module.getDb().run('INSERT INTO t VALUES (?)', ['a-distinctive-secret'])
     module.closeDatabase()
 
@@ -90,7 +90,7 @@ describe('storing the database', () => {
 
   it('reopens what it encrypted, using the stored key', async () => {
     const first = await freshDatabase()
-    first.getDb().run("CREATE TABLE t (v TEXT)")
+    first.getDb().run('CREATE TABLE t (v TEXT)')
     first.getDb().run('INSERT INTO t VALUES (?)', ['kept across a restart'])
     first.closeDatabase()
 
@@ -108,7 +108,7 @@ describe('storing the database', () => {
     keychain = false
     const module = await freshDatabase()
 
-    module.getDb().run("CREATE TABLE t (v TEXT)")
+    module.getDb().run('CREATE TABLE t (v TEXT)')
     module.getDb().run('INSERT INTO t VALUES (?)', ['in the clear'])
 
     expect(module.databaseIsEncrypted()).toBe(false)
@@ -120,7 +120,6 @@ describe('storing the database', () => {
     expect(module.getDb().hasFts5()).toBe(true)
   })
 })
-
 
 /**
  * Edits that survive a restart.
@@ -172,7 +171,9 @@ describe('editing a stored message', () => {
   it('keeps the new text and when it changed', async () => {
     const { messages, serverId } = await withOneMessage()
 
-    expect(messages.editStoredMessage('m1', 'the typo', '2026-09-08T12:05:00Z')).toBe(true)
+    expect(messages.editStoredMessage(serverId, 'm1', 'the typo', '2026-09-08T12:05:00Z')).toBe(
+      true
+    )
 
     const [stored] = messages.getMessages(serverId, '#lounge')
     expect(stored.content).toBe('the typo')
@@ -180,9 +181,11 @@ describe('editing a stored message', () => {
   })
 
   it('says so when the original was never stored', async () => {
-    const { messages } = await withOneMessage()
+    const { messages, serverId } = await withOneMessage()
 
-    expect(messages.editStoredMessage('never-seen', 'whatever', '2026-09-08T12:05:00Z')).toBe(false)
+    expect(
+      messages.editStoredMessage(serverId, 'never-seen', 'whatever', '2026-09-08T12:05:00Z')
+    ).toBe(false)
   })
 
   it('leaves an unedited message unmarked', async () => {
@@ -284,12 +287,11 @@ describe('keeping reactions', () => {
     const { serverId, messages, reactions } = await withOneMessage()
 
     reactions.setReaction(serverId, '#lounge', 'm1', '👍', 'kara', false)
-    messages.deleteMessage('m1')
+    messages.deleteMessage(serverId, 'm1')
 
     expect(reactions.reactionsFor(serverId, '#lounge', ['m1'])).toEqual({})
   })
 })
-
 
 /**
  * Searching history.
@@ -386,7 +388,12 @@ describe('searching history', () => {
   it('searches the edited text, not the text it replaced', async () => {
     const { messages, serverId } = await withHistory()
 
-    messages.editStoredMessage('m1', 'the rollback went out at midnight', '2026-09-08T12:30:00Z')
+    messages.editStoredMessage(
+      serverId,
+      'm1',
+      'the rollback went out at midnight',
+      '2026-09-08T12:30:00Z'
+    )
 
     expect(messages.searchMessages(serverId, 'noon')).toEqual([])
     expect(messages.searchMessages(serverId, 'rollback').map((m) => m.id)).toEqual(['m1'])
@@ -395,7 +402,7 @@ describe('searching history', () => {
   it('forgets a deleted message', async () => {
     const { messages, serverId } = await withHistory()
 
-    messages.deleteMessage('m1')
+    messages.deleteMessage(serverId, 'm1')
 
     expect(messages.searchMessages(serverId, 'noon')).toEqual([])
   })
@@ -588,7 +595,6 @@ describe('a client certificate', () => {
     expect(update.name).toBe('Renamed')
   })
 })
-
 
 /**
  * Where a conversation was read up to, as it is kept.

@@ -855,7 +855,7 @@ export class IRCManager {
       // Handle message edits (draft/edit spec)
       if (data.editOf) {
         // Keep it, or the next restart quietly undoes it
-        editStoredMessage(data.editOf, data.content, data.time)
+        editStoredMessage(serverId, data.editOf, data.content, data.time)
         this.send('irc:edit', {
           serverId,
           channel: data.channel,
@@ -949,8 +949,8 @@ export class IRCManager {
     client.events.on(
       'redact',
       (data: { channel: string; msgid: string; nick: string; reason: string | null }) => {
-        // Delete from local database
-        deleteMessage(data.msgid)
+        // Delete from local database, on this network only
+        deleteMessage(serverId, data.msgid)
         this.send('irc:redact', { serverId, channel: data.channel, msgid: data.msgid })
       }
     )
