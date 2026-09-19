@@ -25,6 +25,33 @@ class VaultKeepTest {
     private val passphrase = "keep-me-open"
     private val salt = ByteArray(16) { (it * 5 + 1).toByte() }
 
+    /**
+     * The desktop checks that every base64 field decodes to exactly the right
+     * number of bytes *and* re-encodes to the same string. Java's encoder and
+     * Node's both emit RFC 4648 with padding, so a vault sealed here passes
+     * the desktop's check — but that is the kind of agreement that is worth a
+     * test rather than an argument, because breaking it silently stops the
+     * two devices syncing at all.
+     */
+    @Test
+    fun `a vault sealed here is one both clients will act on`() {
+        val key = VaultCrypto.deriveKey(passphrase, salt, 1000)
+        val envelope = VaultCrypto.seal(
+            payloadJson = """{"version":1,"servers":[]}""",
+            key = key,
+            salt = salt,
+            version = 1,
+            updatedAt = "2026-09-08T12:00:00.000Z",
+            updatedBy = "phone",
+            iterations = 2048
+        )
+
+        assertEquals(24, envelope.kdf.salt.length)   // 16 bytes, padded
+        assertEquals(16, envelope.iv.length)         // 12 bytes, no padding
+        assertEquals(24, envelope.tag.length)        // 16 bytes, padded
+        assertTrue(VaultCrypto.usable(envelope))
+    }
+
     @Test
     fun `a kept key opens the vault without the passphrase`() {
         val key = VaultCrypto.deriveKey(passphrase, salt, 1000)

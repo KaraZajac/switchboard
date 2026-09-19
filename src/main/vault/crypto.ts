@@ -51,15 +51,114 @@ export class VaultLockedError extends Error {
   }
 }
 
+/**
+ * What we are willing to run PBKDF2 for.
+ *
+ * The count is not ours: it travels in the envelope, because a vault sealed by
+ * an older build has to stay openable by a newer one. That makes it a number
+ * a *peer* chooses, and `pbkdf2Sync` blocks the event loop for as long as it
+ * takes — the whole app, every IRC connection, the window. At the measured
+ * 0.4µs an iteration, 2^31 is fourteen minutes of frozen desktop and
+ * `Number.MAX_SAFE_INTEGER` is about a century.
+ *
+ * The ceiling is four seconds' work, which no real build will ever ask for.
+ *
+ * There is deliberately no floor. A low count is not an attack: an envelope
+ * sealed with one still does not open without the passphrase, and nobody can
+ * weaken *your* vault by sending you a cheap one of theirs. What a floor would
+ * do is refuse a vault sealed by some older or smaller build — which is the
+ * one thing the count travelling in the envelope exists to prevent.
+ */
+export const KDF_MAX_ITERATIONS = 10_000_000
+
+/** Bytes, as AES-256-GCM and this format define them */
+const SALT_BYTES = 16
+const IV_BYTES = 12
+const TAG_BYTES = 16
+
+/**
+ * Past anything a counter incremented once per edit reaches, and far short of
+ * the values that are obviously not counters at all.
+ */
+const MAX_VERSION = 2_000_000_000
+
+/** Longer than any name or timestamp, short enough not to be a payload */
+const META_MAX = 256
+
+function base64OfLength(value: unknown, bytes: number): boolean {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 4096) return false
+  const buffer = Buffer.from(value, 'base64')
+  return buffer.length === bytes && buffer.toString('base64') === value
+}
+
+/**
+ * Whether this envelope is one we will act on at all.
+ *
+ * Every field here arrives from somewhere else: off this disk, or over the
+ * link from a paired device. A device that is paired is trusted with your
+ * messages, which is not the same as being trusted to hand the app a number
+ * that stops it running.
+ *
+ * Two fields did exactly that. An unbounded `kdf.iterations` froze the next
+ * unlock for as long as the sender liked. And an unbounded `version` — the
+ * field that decides which of two vaults is newer — let one envelope with
+ * `version: 9007199254740991` win every comparison it would ever be in, so no
+ * real config change from any device was adopted again. Both landed while the
+ * vault was locked, because that path stores an envelope without opening it.
+ */
+export function usableEnvelope(envelope: unknown): envelope is VaultEnvelope {
+  if (typeof envelope !== 'object' || envelope === null) return false
+  const e = envelope as Record<string, unknown>
+
+  if (e.format !== VAULT_FORMAT) return false
+
+  const kdf = e.kdf as Record<string, unknown> | undefined
+  if (typeof kdf !== 'object' || kdf === null) return false
+  if (kdf.name !== KDF_NAME) return false
+  if (
+    typeof kdf.iterations !== 'number' ||
+    !Number.isSafeInteger(kdf.iterations) ||
+    kdf.iterations < 1 ||
+    kdf.iterations > KDF_MAX_ITERATIONS
+  ) {
+    return false
+  }
+  if (!base64OfLength(kdf.salt, SALT_BYTES)) return false
+
+  if (!base64OfLength(e.iv, IV_BYTES)) return false
+  if (!base64OfLength(e.tag, TAG_BYTES)) return false
+  if (typeof e.ciphertext !== 'string' || e.ciphertext.length === 0) return false
+
+  /*
+   * The ordering fields. A version that is not a plain counter cannot be
+   * compared with one, and `updatedAt` is compared as text.
+   *
+   * The ceiling bounds absurdity, not malice: this counter goes up by one per
+   * edit, so a number past two billion is not one this app wrote, while a
+   * peer that wanted to win comparisons could still claim a plausible
+   * 1,000,000 and get away with it. What that costs is in `importVault` —
+   * a stored envelope that does not open blocks the ones that would.
+   */
+  if (
+    typeof e.version !== 'number' ||
+    !Number.isSafeInteger(e.version) ||
+    e.version < 0 ||
+    e.version > MAX_VERSION
+  ) {
+    return false
+  }
+  if (typeof e.updatedAt !== 'string' || e.updatedAt.length > META_MAX) return false
+  if (Number.isNaN(Date.parse(e.updatedAt))) return false
+  if (typeof e.updatedBy !== 'string' || e.updatedBy.length > META_MAX) return false
+
+  return true
+}
+
 export function generateSalt(): Buffer {
   return randomBytes(16)
 }
 
-export function deriveKey(
-  passphrase: string,
-  salt: Buffer,
-  iterations = KDF_ITERATIONS
-): Buffer {
+export function deriveKey(passphrase: string, salt: Buffer, iterations = KDF_ITERATIONS): Buffer {
   if (passphrase.length === 0) throw new Error('A vault passphrase cannot be empty')
   return pbkdf2Sync(passphrase.normalize('NFKC'), salt, iterations, 32, 'sha256')
 }
@@ -101,11 +200,7 @@ export function openVault<T>(envelope: VaultEnvelope, key: Buffer): T {
   }
 
   try {
-    const decipher = createDecipheriv(
-      'aes-256-gcm',
-      key,
-      Buffer.from(envelope.iv, 'base64')
-    )
+    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'base64'))
     decipher.setAAD(associatedData(envelope, envelope.format))
     decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'))
 
@@ -124,11 +219,10 @@ export function openVault<T>(envelope: VaultEnvelope, key: Buffer): T {
 
 /** Derive the key for an existing envelope, using the salt it carries */
 export function deriveKeyFor(envelope: VaultEnvelope, passphrase: string): Buffer {
-  return deriveKey(
-    passphrase,
-    Buffer.from(envelope.kdf.salt, 'base64'),
-    envelope.kdf.iterations
-  )
+  // Belt as well as braces: the import path refuses a bad envelope before it
+  // reaches the disk, and this refuses one that reached the disk anyway.
+  if (!usableEnvelope(envelope)) throw new VaultLockedError('This vault file is not usable')
+  return deriveKey(passphrase, Buffer.from(envelope.kdf.salt, 'base64'), envelope.kdf.iterations)
 }
 
 /**

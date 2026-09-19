@@ -1,0 +1,365 @@
+{
+  "$comment": "Whether a sealed vault is one either client will act on. Every field arrives from somewhere else \u2014 off the disk, or over the link from the other device \u2014 and the locked path stores an envelope without opening it, so a field nobody checked is believed later. An unbounded kdf.iterations blocks the thread for as long as the sender likes; an unbounded version wins every comparison it will ever be in. See src/main/vault/crypto.ts usableEnvelope and VaultCrypto.usable.",
+  "cases": [
+    {
+      "name": "one this app sealed",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": true
+    },
+    {
+      "name": "iterations that would never finish",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 9007199254740991,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "iterations past the ceiling",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 10000001,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "iterations of zero",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 0,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "negative iterations",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": -1,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "the ceiling exactly",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 10000000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": true
+    },
+    {
+      "name": "a small count is an old vault, not an attack",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 2048,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": true
+    },
+    {
+      "name": "a version no real vault can beat",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 9007199254740991,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a version past the ceiling",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 2000000001,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a negative version",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": -1,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "version zero is a real vault",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 0,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": true
+    },
+    {
+      "name": "an unknown kdf",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "rot13",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "an unknown format",
+      "envelope": {
+        "format": 99,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a salt of the wrong size",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAA="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "an iv of the wrong size",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a tag of the wrong size",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAA=",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "an empty ciphertext",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a timestamp that is not one",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "whenever",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    },
+    {
+      "name": "a device name that is a payload",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z",
+        "updatedBy": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "usable": false
+    },
+    {
+      "name": "a timestamp that is a payload",
+      "envelope": {
+        "format": 1,
+        "kdf": {
+          "name": "pbkdf2-sha256",
+          "iterations": 600000,
+          "salt": "AAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "iv": "AAAAAAAAAAAAAAAA",
+        "ciphertext": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "tag": "AAAAAAAAAAAAAAAAAAAAAA==",
+        "version": 3,
+        "updatedAt": "2026-09-19T12:00:00Z                                                                                                                                                                                                                                                                                                            ",
+        "updatedBy": "desktop-abc"
+      },
+      "usable": false
+    }
+  ]
+}

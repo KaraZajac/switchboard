@@ -2874,6 +2874,35 @@ class SharedCorpusTest {
         }
     }
 
+    // ── a sealed vault we will act on ─────────────────────────────────
+
+    /**
+     * An envelope arrives from the desktop, and the locked path stores one
+     * without opening it — so a field nobody checked is believed later. An
+     * unbounded `kdf.iterations` blocks the thread for as long as the sender
+     * likes; an unbounded `version` wins every comparison it will ever be in.
+     * See `src/main/vault/crypto.ts`.
+     */
+    @Test
+    fun `refuses the same sealed vaults the desktop refuses`() {
+        val corpus = load("vaultenvelope.json")
+
+        for (entry in corpus["cases"]!!.jsonArray) {
+            val case = entry.jsonObject
+            val name = case["name"]!!.jsonPrimitive.content
+            val want = case["usable"]!!.jsonPrimitive.boolean
+
+            // A field of the wrong *type* never becomes an envelope at all,
+            // which is the same answer by another route.
+            val envelope = runCatching {
+                Json.decodeFromJsonElement(VaultEnvelope.serializer(), case["envelope"]!!)
+            }.getOrNull()
+
+            val usable = envelope != null && VaultCrypto.usable(envelope)
+            assertEquals(name, want, usable)
+        }
+    }
+
     // ── one avatar and one name per run ───────────────────────────────
 
     /**

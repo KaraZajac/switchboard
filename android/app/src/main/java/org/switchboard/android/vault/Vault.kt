@@ -108,9 +108,68 @@ object VaultCrypto {
         return output.copyOf(KEY_BYTES)
     }
 
+    /**
+     * What we are willing to run PBKDF2 for.
+     *
+     * The count is not ours: it travels in the envelope, so a vault sealed by
+     * an older build stays openable by a newer one. That makes it a number the
+     * *other device* chooses, and the loop above blocks the thread it is on for
+     * as long as it takes — an `Int` reaches two billion rounds, which is about
+     * an hour on a phone.
+     *
+     * There is deliberately no floor. A low count is not an attack: an
+     * envelope sealed with one still does not open without the passphrase.
+     * What a floor would do is refuse a vault sealed by some older build,
+     * which is the one thing the count travelling in the envelope prevents.
+     */
+    const val KDF_MAX_ITERATIONS = 10_000_000
+
+    /** Past anything a counter incremented once per edit reaches */
+    private const val MAX_VERSION = 2_000_000_000
+
+    private const val SALT_BYTES = 16
+    private const val IV_BYTES = 12
+    private const val TAG_BYTES = 16
+    private const val META_MAX = 256
+
+    private fun base64OfLength(value: String, bytes: Int): Boolean {
+        if (value.isEmpty() || value.length > 4096) return false
+        val decoded = try { b64d.decode(value) } catch (_: IllegalArgumentException) { return false }
+        return decoded.size == bytes
+    }
+
+    /**
+     * Whether this envelope is one we will act on at all.
+     *
+     * Every field arrives from somewhere else: off this disk, or over the link
+     * from the desktop. A paired device is trusted with your messages, which is
+     * not the same as being trusted to hand the app a number that stops it
+     * running. The desktop keeps the same rule — see `usableEnvelope` in
+     * `src/main/vault/crypto.ts`.
+     */
+    fun usable(envelope: VaultEnvelope): Boolean {
+        if (envelope.format != VAULT_FORMAT) return false
+        if (envelope.kdf.name != KDF_NAME) return false
+        if (envelope.kdf.iterations < 1) return false
+        if (envelope.kdf.iterations > KDF_MAX_ITERATIONS) return false
+        if (!base64OfLength(envelope.kdf.salt, SALT_BYTES)) return false
+        if (!base64OfLength(envelope.iv, IV_BYTES)) return false
+        if (!base64OfLength(envelope.tag, TAG_BYTES)) return false
+        if (envelope.ciphertext.isEmpty()) return false
+        if (envelope.version < 0 || envelope.version > MAX_VERSION) return false
+        if (envelope.updatedAt.length > META_MAX) return false
+        if (runCatching { java.time.Instant.parse(envelope.updatedAt) }.isFailure) return false
+        if (envelope.updatedBy.length > META_MAX) return false
+        return true
+    }
+
     /** Derive using the parameters the envelope itself carries */
-    fun deriveKeyFor(envelope: VaultEnvelope, passphrase: String): ByteArray =
-        deriveKey(passphrase, b64d.decode(envelope.kdf.salt), envelope.kdf.iterations)
+    fun deriveKeyFor(envelope: VaultEnvelope, passphrase: String): ByteArray {
+        // Belt as well as braces: `accept` refuses a bad envelope before it
+        // reaches the disk, and this refuses one that reached it anyway.
+        if (!usable(envelope)) throw VaultLockedException("This vault file is not usable")
+        return deriveKey(passphrase, b64d.decode(envelope.kdf.salt), envelope.kdf.iterations)
+    }
 
     /** Exactly the string the desktop builds — a mismatch here is an unopenable vault */
     private fun associatedData(format: Int, version: Int, updatedAt: String, updatedBy: String) =

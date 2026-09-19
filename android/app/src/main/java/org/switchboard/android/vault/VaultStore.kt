@@ -296,6 +296,15 @@ class VaultStore(context: Context) {
      * same decision the desktop makes or the two trade vaults forever.
      */
     fun accept(incoming: VaultEnvelope): Import {
+        // Before anything reads a field off it. This came over the link, and
+        // the locked path below stores it without ever opening it — so an
+        // unusable envelope that got this far would be believed later, by the
+        // unlock that derives a key from its `kdf`, and by every version
+        // comparison after that. See [VaultCrypto.usable].
+        if (!VaultCrypto.usable(incoming)) {
+            return Import(false, "Refused a vault that is not in a shape this version can use")
+        }
+
         val yielding = isPlaceholder
         if (!shouldAdoptVault(incoming, envelope, yielding)) {
             return Import(false, "Ignored vault v${incoming.version}; this phone has v$version")

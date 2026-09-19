@@ -22,6 +22,7 @@ import type { ServerConfig } from '@shared/types/server'
 import {
   deriveKey,
   deriveKeyFor,
+  usableEnvelope,
   generateSalt,
   keyFingerprint,
   openVault,
@@ -245,6 +246,19 @@ export function importVault(envelope: VaultEnvelope): {
   reason: string
   status: VaultStatus
 } {
+  // Before anything reads a field off it. This one came over the link from
+  // another device, and the locked path below stores it without ever opening
+  // it — so an unusable envelope that got this far would be believed later,
+  // by the unlock that derives a key from its `kdf`, and by every version
+  // comparison after that. See `usableEnvelope`.
+  if (!usableEnvelope(envelope)) {
+    return {
+      accepted: false,
+      reason: 'Refused a vault that is not in a shape this version can use',
+      status: vaultStatus()
+    }
+  }
+
   const current = readEnvelope()
 
   if (!shouldAdoptVault(envelope, current)) {
