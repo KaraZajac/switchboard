@@ -62,14 +62,14 @@ you want:
 
 ```
 /connect localhost 6667
-/quote USER kara@laptop/netslum 0 * :Kara
+/quote USER kara@laptop/libera 0 * :Kara
 ```
 
 Most clients have a field for this. The shape is `user@client/network`:
 
 - `kara` — the bouncer itself, no network
-- `kara/netslum` — netslum
-- `kara@laptop/netslum` — netslum, from a client calling itself `laptop`
+- `kara/libera` — libera
+- `kara@laptop/libera` — libera, from a client calling itself `laptop`
 
 The client name is worth setting. Two clients under one name share a read
 marker and a backlog position, so a phone and a laptop that both call

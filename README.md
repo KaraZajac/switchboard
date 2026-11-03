@@ -156,4 +156,4 @@ npm run typecheck     # TypeScript strict checks
 
 BSD-3-Clause &mdash; see [LICENSE](LICENSE) for details.
 
-Copyright (c) 2026 .leviathan.
+Copyright (c) 2026 .kara.
